@@ -279,7 +279,7 @@ class ReceiverService : Service() {
                             val magic = ByteArray(4)
                             input.readFully(magic)
                             if (!magic.contentEquals(NetworkUtils.HANDSHAKE_MAGIC)) {
-                                throw IOException("Protocolo incompatible")
+                                throw IOException("Incompatible protocol")
                             }
                             val pkLen = input.readInt()
                             if (pkLen != NetworkUtils.PK_BYTES) throw IOException("Bad PK")
@@ -296,7 +296,7 @@ class ReceiverService : Service() {
                             val clientBlob = AudioEngine.nativeReceiverHandshakeBegin(
                                 ip.address, AudioEngine.AUDIO_PORT, localPort,
                                 String(curPin), pk, sid, kdfSalt, sNonce
-                            ) ?: throw IOException("Error poscuántico en Rust")
+                            ) ?: throw IOException("Rust post-quantum handshake failed")
 
                             val ctLen = NetworkUtils.CT_BYTES
                             val cNonceOff = ctLen

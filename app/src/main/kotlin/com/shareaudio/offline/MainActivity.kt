@@ -228,7 +228,7 @@ class MainActivity : Activity() {
         }
         root.addView(titleView, lp(0, dp(4), 0, 0))
 
-        // Center stage with WingsView + [volPrimary | Principal | Bluetooth | Secundario | volSecondary]
+        // Center stage with WingsView + [volPrimary | primary | Bluetooth | secondary | volSecondary]
         val stage = FrameLayout(this)
         stageView = stage
         wingsView = WingsView(this)
@@ -242,7 +242,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
         }
 
-        // Leftmost: Principal Volume Bar (48dp touch width on standard phones, responsive)
+        // Leftmost: primary volume bar (48dp touch width on standard phones, responsive)
         priVolCol = colCenter()
         volPrimary = VerticalVolumeBar(this, "Volumen principal") { applyPrimaryVol(it) }.apply {
             setValue(primaryVol)
@@ -252,7 +252,7 @@ class MainActivity : Activity() {
         priVolCol.addView(tvPriVol, lpW(0, dp(4), 0, 0))
         btnRow.addView(priVolCol, LinearLayout.LayoutParams(dp(48), LinearLayout.LayoutParams.WRAP_CONTENT))
 
-        // Principal headset
+        // Primary headset
         val leftCol = colCenter()
         btnPrimary = PrimaryIconView(this).apply {
             background = AltairTheme.pill(this@MainActivity, AltairTheme.CARD, AltairTheme.STROKE, 32)
@@ -303,7 +303,7 @@ class MainActivity : Activity() {
         rightCol.addView(tvSecondarySub, lpW(0, dp(2), 0, 0))
         btnRow.addView(rightCol, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
 
-        // Rightmost: Secundario Volume Bar (48dp touch width on standard phones, responsive)
+        // Rightmost: secondary volume bar (48dp touch width on standard phones, responsive)
         secVolCol = colCenter()
         volSecondary = VerticalVolumeBar(this, "Volumen secundario") { applySecondaryVol(it) }.apply {
             setValue(AudioEngine.secondaryVol)
@@ -367,7 +367,7 @@ class MainActivity : Activity() {
         sessionStrip.addView(syncRow, lp(0, dp(8), 0, 0))
         root.addView(sessionStrip, lp(0, 0, 0, dp(12)))
 
-        // Bottom 4th button: full-width Instrucciones
+        // Bottom 4th button: full-width instructions
         val btnGuide = Button(this).apply {
             text = "Instrucciones"
             setTextColor(AltairTheme.LAV)

@@ -24,7 +24,6 @@ import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
-import java.io.IOException
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
@@ -37,6 +36,9 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 
 class SenderService : Service() {
+
+    /** Startup failure with an English [message] for diagnostics and a Spanish [uiMessage] for the user. */
+    private class SenderStartException(message: String, val uiMessage: String) : Exception(message)
 
     companion object {
         const val EXTRA_CODE = "c"
@@ -236,7 +238,7 @@ class SenderService : Service() {
             }
             stored
         } catch (t: Throwable) {
-            statusMessage = "Error PIN: ${t.message}"
+            statusMessage = "Error al preparar el PIN (${t.javaClass.simpleName})"
             stopSelf()
             return START_NOT_STICKY
         }
@@ -280,21 +282,27 @@ class SenderService : Service() {
         try {
             // Rust starts UDP + generates ML-KEM-768 keypair internally; only public key + SID cross JNI
             val pkAndSid = AudioEngine.nativeSenderStart(AudioEngine.AUDIO_PORT, pin)
-                ?: throw IOException("No se pudo iniciar motor Rust poscuántico")
+                ?: throw SenderStartException(
+                    "Failed to start post-quantum Rust engine",
+                    "No se pudo iniciar el motor Rust poscuántico"
+                )
             if (pkAndSid.size != NetworkUtils.PK_BYTES + NetworkUtils.SID_BYTES) {
-                throw IOException("Longitud de clave pública inválida")
+                throw SenderStartException("Invalid public key length", "Longitud de clave pública no válida")
             }
             pkBytes = pkAndSid.copyOfRange(0, NetworkUtils.PK_BYTES)
             sid = pkAndSid.copyOfRange(NetworkUtils.PK_BYTES, pkAndSid.size)
             currentPin = pin
 
             if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                throw SecurityException("Permiso de grabación no concedido")
+                throw SenderStartException("RECORD_AUDIO permission not granted", "Permiso de grabación no concedido")
             }
             val createdRec = createPlaybackCaptureRecord(mp!!)
             if (createdRec.state != AudioRecord.STATE_INITIALIZED) {
                 try { createdRec.release() } catch (_: Exception) {}
-                throw IOException("No se pudo inicializar la captura de audio en este dispositivo")
+                throw SenderStartException(
+                    "AudioRecord playback capture failed to initialize",
+                    "No se pudo inicializar la captura de audio en este dispositivo"
+                )
             }
             rec = createdRec
 
@@ -310,8 +318,11 @@ class SenderService : Service() {
             rec?.startRecording()
             if (!stopReq) statusMessage = "Esperando conexión"
             startThreads(myGen)
+        } catch (e: SenderStartException) {
+            statusMessage = "Error: ${e.uiMessage}"
+            stopSelf()
         } catch (t: Throwable) {
-            statusMessage = "Error: ${t.message}"
+            statusMessage = "Error al iniciar la emisión (${t.javaClass.simpleName})"
             stopSelf()
         }
         return START_NOT_STICKY
@@ -319,10 +330,10 @@ class SenderService : Service() {
 
     private fun createPlaybackCaptureRecord(projection: MediaProjection): AudioRecord {
         if (Build.VERSION.SDK_INT < 29) {
-            throw UnsupportedOperationException("Emitir requiere Android 10 o superior")
+            throw SenderStartException("Playback capture requires Android 10+", "Emitir requiere Android 10 o superior")
         }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            throw SecurityException("Permiso de grabación no concedido")
+            throw SenderStartException("RECORD_AUDIO permission not granted", "Permiso de grabación no concedido")
         }
         val cfg = AudioPlaybackCaptureConfiguration.Builder(projection)
             .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
