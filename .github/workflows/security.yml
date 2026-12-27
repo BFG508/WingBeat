@@ -1,0 +1,56 @@
+name: Security Audit
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "rust/Cargo.lock"
+      - "rust/**/Cargo.toml"
+      - "app/build.gradle.kts"
+      - "build.gradle.kts"
+      - ".github/dependabot.yml"
+      - ".github/workflows/security.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "rust/Cargo.lock"
+      - "rust/**/Cargo.toml"
+      - "app/build.gradle.kts"
+      - "build.gradle.kts"
+      - ".github/dependabot.yml"
+      - ".github/workflows/security.yml"
+  schedule:
+    - cron: "0 8 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "${{ github.workflow }}-${{ github.ref }}"
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run repository and invariant checks
+        run: bash .github/checks.sh hygiene
+
+      - name: Cache cargo-audit binary
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cargo/bin/cargo-audit
+          key: "cargo-audit-${{ runner.os }}-v1"
+
+      - name: Install cargo-audit if missing
+        run: command -v cargo-audit >/dev/null 2>&1 || cargo install --locked cargo-audit
+
+      - name: Audit Rust dependencies
+        run: cargo audit --file rust/Cargo.lock

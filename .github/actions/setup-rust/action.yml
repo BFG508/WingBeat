@@ -1,0 +1,33 @@
+name: Set up Rust
+description: Install stable Rust with clippy, rustfmt, optional Android targets, and cache Cargo builds
+
+inputs:
+  android-targets:
+    description: Install aarch64-linux-android and armv7-linux-androideabi targets
+    required: false
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - name: Restore Cargo cache
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.cargo/registry/index
+          ~/.cargo/registry/cache
+          ~/.cargo/git/db
+          rust/target
+        key: "rust-${{ runner.os }}-${{ inputs.android-targets }}-${{ hashFiles('rust/Cargo.lock', 'rust/**/Cargo.toml', 'rust/**/*.rs', 'tests/**/*.rs') }}"
+        restore-keys: "rust-${{ runner.os }}-${{ inputs.android-targets }}-"
+
+    - name: Install stable Rust toolchain and components
+      shell: bash
+      run: |
+        rustup toolchain install stable --profile minimal --component clippy,rustfmt
+        rustup default stable
+
+    - name: Add Android Rust targets
+      if: inputs.android-targets == 'true'
+      shell: bash
+      run: rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android i686-linux-android

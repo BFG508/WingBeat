@@ -1,0 +1,16 @@
+[package]
+name = "wingbeat-jni"
+version = "3.0.0"
+edition = "2024"
+license = "GPL-3.0-only"
+
+[lib]
+name = "wingbeat"
+crate-type = ["cdylib"]
+
+# Zero `unsafe` blocks, `unsafe fn`, or raw pointers exist in this crate.
+# Only `#[jni::jni_mangle]` expands to `#[export_name]` as required by Android `System.loadLibrary`.
+[dependencies]
+wingbeat-core = { path = "../wingbeat-core" }
+jni = "0.22.5"
+zeroize = "1.9.2"

@@ -1,0 +1,46 @@
+name: Bug report
+description: Report a problem in WingBeat
+labels: [bug]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Start Sender on phone A
+        2. Pair with Receiver on phone B via QR/PIN
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: devices
+    attributes:
+      label: Sender & Receiver devices (model and Android version)
+      placeholder: "Sender: Pixel 8 (Android 15) / Receiver: Galaxy S23 (Android 14)"
+    validations:
+      required: true
+  - type: input
+    id: network
+    attributes:
+      label: Connection mode
+      placeholder: "Local-only Hotspot / Airplane Mode + Wi-Fi"
+    validations:
+      required: false
+  - type: input
+    id: headphones
+    attributes:
+      label: Bluetooth headphones (both phones)
+      placeholder: "e.g. Sony WH-1000XM5 / AirPods Pro"
+    validations:
+      required: false
+  - type: textarea
+    id: extra
+    attributes:
+      label: Additional details
+      description: RTT/jitter readings, delay setting (ms), or screenshots.

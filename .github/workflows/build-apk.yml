@@ -1,0 +1,132 @@
+name: Build APK
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "${{ github.workflow }}-${{ github.ref }}"
+  cancel-in-progress: false
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Rust
+        uses: ./.github/actions/setup-rust
+        with:
+          android-targets: "true"
+
+      - name: Set up Java 17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-disabled: ${{ startsWith(github.ref, 'refs/tags/v') }}
+
+      - name: Install Android SDK 35 and NDK
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" "ndk;28.2.13676358" > /dev/null
+
+      # Run checks before touching signing secrets.
+      - name: Run hygiene and Rust checks
+        run: |
+          bash .github/checks.sh hygiene
+          bash .github/checks.sh rust
+          bash .github/checks.sh rust-android
+
+      - name: Configure release signing
+        env:
+          SIGNING_STORE: ${{ secrets.WINGBEAT_KEYSTORE_BASE64 }}
+          WINGBEAT_KEYSTORE_PASSWORD: ${{ secrets.WINGBEAT_KEYSTORE_PASSWORD }}
+          WINGBEAT_KEY_ALIAS: ${{ secrets.WINGBEAT_KEY_ALIAS }}
+          WINGBEAT_KEY_PASSWORD: ${{ secrets.WINGBEAT_KEY_PASSWORD }}
+        run: |
+          if [ -n "$SIGNING_STORE" ] && [ -n "$WINGBEAT_KEYSTORE_PASSWORD" ] \
+            && [ -n "$WINGBEAT_KEY_ALIAS" ] && [ -n "$WINGBEAT_KEY_PASSWORD" ]; then
+            set -C
+            umask 077
+            printf '%s' "$SIGNING_STORE" | base64 --decode > "$RUNNER_TEMP/wingbeat-release.jks"
+            unset SIGNING_STORE
+            echo "WINGBEAT_KEYSTORE_PATH=$RUNNER_TEMP/wingbeat-release.jks" >> "$GITHUB_ENV"
+            echo "Release keystore configured."
+          else
+            echo "::error::Release builds require WINGBEAT_KEYSTORE_* secrets."
+            exit 1
+          fi
+
+      - name: Run JVM unit tests and build release APK
+        env:
+          WINGBEAT_KEYSTORE_PASSWORD: ${{ secrets.WINGBEAT_KEYSTORE_PASSWORD }}
+          WINGBEAT_KEY_ALIAS: ${{ secrets.WINGBEAT_KEY_ALIAS }}
+          WINGBEAT_KEY_PASSWORD: ${{ secrets.WINGBEAT_KEY_PASSWORD }}
+        run: bash .github/checks.sh android-release
+
+      - name: Package and verify APK
+        run: |
+          mkdir -p dist
+          cp -f app/build/outputs/apk/release/app-release.apk dist/WingBeat.apk
+          (cd dist && sha256sum WingBeat.apk > WingBeat.apk.sha256)
+          badging="$("$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging dist/WingBeat.apk)"
+          printf '%s\n' "$badging" | head -n 10
+          printf '%s\n' "$badging" | grep -q "name='com.shareaudio.offline'"
+          printf '%s\n' "$badging" | grep -q "arm64-v8a"
+          printf '%s\n' "$badging" | grep -q "armeabi-v7a"
+          printf '%s\n' "$badging" | grep -q "x86_64"
+          printf '%s\n' "$badging" | grep -q "'x86'"
+          certs="$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs dist/WingBeat.apk)"
+          printf '%s\n' "$certs"
+          if printf '%s\n' "$certs" | grep -q "CN=Android Debug"; then
+            echo "::error::Release APK must not be signed with the Android Debug certificate."
+            exit 1
+          fi
+
+      - name: Remove temporary keystore from runner
+        if: always()
+        run: rm -f "$RUNNER_TEMP/wingbeat-release.jks"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wingbeat-android-apk
+          path: |
+            dist/WingBeat.apk
+            dist/WingBeat.apk.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+  # Only this job has write access, and it executes no repository code.
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build-apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Download APK artifact
+        run: gh run download "$GITHUB_RUN_ID" --name wingbeat-android-apk
+
+      - name: Publish APK to GitHub Release
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 \
+            || gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --generate-notes
+          gh release upload "$GITHUB_REF_NAME" WingBeat.apk WingBeat.apk.sha256 --clobber

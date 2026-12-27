@@ -1,0 +1,39 @@
+# Dependabot is configured with open-pull-requests-limit: 0 on every ecosystem
+# so it NEVER creates branches or pull requests automatically. Review updates
+# via GitHub Dependabot alerts and open branches yourself as the owner.
+#
+# Pair this file with:
+#   1. Import .github/rulesets/owner-only-branches.json under GitHub
+#      Settings -> Rules -> Rulesets (or via gh api) to block branch creation
+#      for everyone except the repository admin/owner.
+#   2. Keep "Dependabot alerts" enabled and "Dependabot security updates"
+#      disabled under Settings -> Code security.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 0
+
+  - package-ecosystem: "gradle"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 0
+
+  - package-ecosystem: "cargo"
+    directory: "/rust"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 0
+
+  - package-ecosystem: "gitsubmodule"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 0
