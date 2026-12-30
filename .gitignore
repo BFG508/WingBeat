@@ -51,7 +51,7 @@ signing.properties
 .env.*
 !.env.example
 
-# AI coding assistants, agents, and caches (skills live in vendor/ submodules)
+# AI coding assistants, agents, and caches (skills live in submodules/skills/)
 .agents/
 .agent/
 .claude/

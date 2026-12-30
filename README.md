@@ -161,4 +161,4 @@ WingBeat runs on phones, foldables, cover screens, tablets, Chromebooks, and emu
 
 ## License
 
-Copyright (C) 2026 BFG508. WingBeat is free software licensed under the [GNU General Public License v3.0](LICENSE) (`GPL-3.0-only`). You may use, study, modify, and redistribute it under the terms of the GPLv3. Distributed modifications must stay under the same license. Provided without warranty.
+Copyright (C) 2026-2027 BFG508. WingBeat is free software licensed under the [GNU General Public License v3.0](LICENSE) (`GPL-3.0-only`). You may use, study, modify, and redistribute it under the terms of the GPLv3. Distributed modifications must stay under the same license. Provided without warranty.

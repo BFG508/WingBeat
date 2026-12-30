@@ -47,7 +47,7 @@ hygiene() {
   local personal_paths=""
   if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     personal_paths="$(git grep -nIE '(^|[^A-Za-z0-9_])(/home/|/Users/|/root/|/opt/|[A-Za-z]:[/\\]|file:///)' -- . \
-      ':(exclude).github/checks.sh' ':(exclude)vendor' || true)"
+      ':(exclude).github/checks.sh' ':(exclude)submodules' || true)"
   fi
   report "Absolute or personal paths found in tracked files" "$personal_paths"
 
